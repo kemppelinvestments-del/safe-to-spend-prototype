@@ -1,4 +1,4 @@
-import { chromium } from '/workspace/handshake_missions/work/bughunt/node_modules/playwright-core/index.mjs';
+import { chromium } from 'playwright-core';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' }); const p = await b.newPage({ viewport: { width: 430, height: 900 } });
 const errs=[]; p.on('pageerror', e => errs.push(e.message)); const U=process.argv[2]||'file:///workspace/handshake_missions/work/safe/index.html'; await p.goto(U);
 const h=async()=> (await p.locator('#hero').innerText()).replace(/\n/g,' | ');
