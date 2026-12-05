@@ -1,0 +1,11 @@
+import { chromium } from '/workspace/handshake_missions/work/bughunt/node_modules/playwright-core/index.mjs';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' }); const p = await b.newPage({ viewport: { width: 430, height: 900 } });
+const errs=[]; p.on('pageerror', e => errs.push(e.message)); const U=process.argv[2]||'file:///workspace/handshake_missions/work/safe/index.html'; await p.goto(U);
+const h=async()=> (await p.locator('#hero').innerText()).replace(/\n/g,' | ');
+console.log('start', await h());
+await p.fill('#spent','10'); console.log('spent 10:', await h());
+await p.fill('#bal','500'); console.log('bal 500 (short):', await h());
+await p.fill('#bal','1450'); await p.fill('#spent','0');
+await p.click('#add'); console.log('bills now', await p.locator('#bills .bill').count());
+await p.fill('#pay', await p.inputValue('#today')); console.log('payday = today:', await h(), await p.textContent('#err'));
+await p.fill('#set','-5'); await p.screenshot({path:'/tmp/safe3.png'}); console.log('errors', errs); await b.close();

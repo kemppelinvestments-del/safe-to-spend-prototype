@@ -11,7 +11,7 @@ main{max-width:560px;margin:0 auto;padding:16px}h1{font-size:24px;margin:8px 0 2
 input{font:inherit;padding:10px;border:1px solid #b8c7c2;border-radius:10px;width:100%;background:#fff}
 button{font:inherit;background:var(--g);color:#fff;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:600}button.ghost{background:#fff;color:var(--g);border:1px solid var(--g)}
 button:focus-visible,input:focus-visible{outline:3px solid #e6a23c;outline-offset:1px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bill{display:grid;grid-template-columns:1.4fr 1fr 1.2fr auto;gap:6px;align-items:center;margin:6px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bill{display:grid;grid-template-columns:1.3fr .9fr 1.2fr auto auto;gap:6px;align-items:center;margin:6px 0}
 .tag{font-size:12px;border-radius:99px;padding:2px 8px;font-weight:700}.in{background:#e1f3ee;color:#0b5a4d}.out{background:#eceff1;color:#55635f}
 .math{font-size:14px;color:var(--mut)}.math div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:3px 0}
 .err{color:var(--bad);font-size:14px;min-height:18px}
@@ -24,25 +24,27 @@ button:focus-visible,input:focus-visible{outline:3px solid #e6a23c;outline-offse
 <div><label for="today">Today</label><input id="today" type="date"></div><div><label for="pay">Next payday</label><input id="pay" type="date"></div>
 <div style="grid-column:1/-1"><label for="spent">Already spent today ($)</label><input id="spent" type="number" step="0.01" min="0" value="0"></div></div></section>
 <section class="card"><b>Bills</b><div id="bills"></div><button class="ghost" id="add" style="margin-top:8px">Add a bill</button><div class="err" id="err" role="alert"></div></section>
-<p class="mut">Prototype, not financial advice. Safe per day = (money now − bills due before payday − savings set aside) ÷ days until payday.</p>
+<section class="card"><b>What I changed after the first version</b><p class="mut" style="margin:6px 0 0">My first version subtracted every bill in the list. With the example numbers it showed $20.45 a day, because it took off a $120 bill that is not due until after payday. Now only bills due before payday count, and each bill is tagged "counts", "later" or "past". The example now shows $31.36 a day.</p></section>
+<p class="mut">Prototype, not financial advice. Safe per day = (money now − bills due before payday − savings set aside) ÷ days until payday. A bill due on payday or later is left out, because your paycheck covers it.</p>
 </main>
 <script>
 const $=id=>document.getElementById(id),m$=n=>(n<0?'-':'')+'$'+Math.abs(n).toFixed(2);
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),add=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
 const t0=iso(new Date());$('today').value=t0;$('pay').value=add(t0,11);
 let bills=[{n:'Rent',a:900,d:add(t0,5)},{n:'Phone',a:55,d:add(t0,8)},{n:'Car insurance',a:120,d:add(t0,20)}];
-function drawBills(){$('bills').innerHTML=bills.map((b,i)=>`<div class="bill"><input aria-label="Bill name" value="" data-i="${i}" data-k="n"><input aria-label="Amount" type="number" step="0.01" min="0" value="${b.a}" data-i="${i}" data-k="a"><input aria-label="Due date" type="date" value="${b.d}" data-i="${i}" data-k="d"><button class="ghost" data-del="${i}" aria-label="Remove bill">x</button></div>`).join('');
+function drawBills(){$('bills').innerHTML=bills.map((b,i)=>`<div class="bill"><input aria-label="Bill name" value="" data-i="${i}" data-k="n"><input aria-label="Amount" type="number" step="0.01" min="0" value="${b.a}" data-i="${i}" data-k="a"><input aria-label="Due date" type="date" value="${b.d}" data-i="${i}" data-k="d"><span class="tag ${b.d>=$('today').value&&b.d<$('pay').value?'in':'out'}">${b.d>=$('today').value&&b.d<$('pay').value?'counts':(b.d<$('today').value?'past':'later')}</span><button class="ghost" data-del="${i}" aria-label="Remove bill">x</button></div>`).join('');
   [...document.querySelectorAll('#bills input[data-k=n]')].forEach(e=>e.value=bills[e.dataset.i].n);}
-function calc(){const r={};r.bal=+$('bal').value||0;r.set=+$('set').value||0;r.spent=+$('spent').value||0;
+function tags(){document.querySelectorAll('#bills .bill').forEach((row,i)=>{const b=bills[i],T=$('today').value,P=$('pay').value,t=row.querySelector('.tag'),c=b.d>=T&&b.d<P;t.className='tag '+(c?'in':'out');t.textContent=c?'counts':(b.d<T?'past':'later')})}
+function calc(){const r={};r.bal=+$('bal').value||0;r.set=Math.max(0,+$('set').value||0);r.spent=Math.max(0,+$('spent').value||0);
   r.days=Math.round((new Date($('pay').value)-new Date($('today').value))/864e5);
-  r.bills=bills.reduce((a,b)=>a+(+b.a||0),0);r.safe=r.bal-r.bills-r.set;r.perDay=r.days>0?r.safe/r.days:NaN;return r}
+  const T=$('today').value,P=$('pay').value;r.counted=bills.filter(b=>b.d>=T&&b.d<P);r.later=bills.filter(b=>b.d>=P);r.past=bills.filter(b=>b.d<T);r.bills=r.counted.reduce((a,b)=>a+(+b.a||0),0);r.safe=r.bal-r.bills-r.set;r.perDay=r.days>0?r.safe/r.days:NaN;return r}
 function render(){const r=calc();$('err').textContent='';
   if(!(r.days>0)){$('err').textContent='Payday has to be after today.';$('hero').innerHTML='<div class="sub">Pick a payday after today</div>';return}
   const left=r.perDay-r.spent;$('hero').classList.toggle('bad',r.safe<0||left<0);
   $('hero').innerHTML=r.safe<0?`<div class="sub">Not safe to spend</div><div class="big">${m$(r.safe)}</div><div class="sub">You are short this much before payday</div>`:`<div class="sub">Safe to spend today</div><div class="big">${m$(Math.max(0,left))}</div><div class="sub">${m$(r.perDay)} a day for ${r.days} days${r.spent?` · ${m$(r.spent)} already spent`:''}</div>`;
-  $('math').innerHTML=`<div><span>Money now</span><span>${m$(r.bal)}</span></div><div><span>Bills</span><span>-${m$(r.bills)}</span></div><div><span>Set aside</span><span>-${m$(r.set)}</span></div><div><b>Left until payday</b><b>${m$(r.safe)}</b></div>`;}
-['bal','set','today','pay','spent'].forEach(i=>$(i).oninput=render);
-$('bills').oninput=e=>{const i=e.target.dataset.i,k=e.target.dataset.k;if(i!=null){bills[i][k]=k==='a'?+e.target.value:e.target.value;render()}};
+  $('math').innerHTML=`<div><span>Money now</span><span>${m$(r.bal)}</span></div><div><span>Bills due before payday (${r.counted.length})</span><span>-${m$(r.bills)}</span></div>${r.later.length?`<div><span>Left out: ${r.later.length} due on or after payday</span><span>${m$(r.later.reduce((a,b)=>a+(+b.a||0),0))}</span></div>`:''}${r.past.length?`<div><span>Left out: ${r.past.length} dated before today (treated as paid)</span><span></span></div>`:''}<div><span>Set aside</span><span>-${m$(r.set)}</span></div><div><b>Left until payday</b><b>${m$(r.safe)}</b></div>`;}
+['bal','set','today','pay','spent'].forEach(i=>$(i).oninput=()=>{tags();render()});
+$('bills').oninput=e=>{const i=e.target.dataset.i,k=e.target.dataset.k;if(i!=null){bills[i][k]=k==='a'?+e.target.value:e.target.value;if(k==='d')tags();render()}};
 $('bills').onclick=e=>{const d=e.target.dataset.del;if(d!=null){bills.splice(d,1);drawBills();render()}};
 $('add').onclick=()=>{bills.push({n:'New bill',a:0,d:$('pay').value});drawBills();render()};
 drawBills();render();
